@@ -108,7 +108,7 @@ Edit `/opt/docker/rhythm/.env` privately, following [.env.example](../.env.examp
 | `BETTER_AUTH_SECRET` | A second independent `openssl rand -hex 32` |
 | `BETTER_AUTH_URL` | Exact app origin such as `https://rhythm.example.ts.net` with no trailing slash |
 | `PASSKEY_RP_ID` | The same hostname alone, e.g. `rhythm.example.ts.net` |
-| `OWNER_PASSWORD` | Optional. Leave empty for passkeys only; otherwise at least 12 characters, and it also unlocks private content |
+| `OWNER_PASSWORD` | Optional. Leave empty for passkeys only; otherwise at least 8 characters, and it also unlocks private content |
 | `OWNER_PIN` | Optional 4-digit PIN, asked together with the password at sign-in |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Generate one pair with `npm run push:keys` on the development machine. Keep the private key secret and the pair stable. |
 | `VAPID_SUBJECT` | A valid contact such as `mailto:you@example.com` with your own address |

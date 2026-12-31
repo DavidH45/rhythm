@@ -40,7 +40,7 @@ Tests start their own local database. If you set `TEST_DATABASE_URL`, they **era
 
 ## Owner access
 
-There is one owner, with no sign-up. Production uses passkeys unless `OWNER_PASSWORD` is set (at least 12 characters); it has no default. `npm run owner:setup` prints a code that works once and expires after 10 minutes. Issuing another replaces it.
+There is one owner, with no sign-up. Production uses passkeys unless `OWNER_PASSWORD` is set (at least 8 characters); it has no default. `npm run owner:setup` prints a code that works once and expires after 10 minutes. Issuing another replaces it.
 
 **Lost device:** with server access, run `npm run owner:setup -- --recover`. This removes every passkey and session, keeps all tracking data, and prints a new code.
 

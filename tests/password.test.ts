@@ -69,7 +69,7 @@ describe("owner password", () => {
   });
 
   it("must be long in production", () => {
-    expect(configProblems({ OWNER_PASSWORD: "short" })).toContain("OWNER_PASSWORD must be at least 12 characters");
+    expect(configProblems({ OWNER_PASSWORD: "short" })).toContain("OWNER_PASSWORD must be at least 8 characters");
     expect(configProblems({ OWNER_PIN: "12a4" })).toEqual(
       expect.arrayContaining(["OWNER_PIN must be 4 digits", "OWNER_PIN needs OWNER_PASSWORD"]),
     );

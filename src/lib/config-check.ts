@@ -37,7 +37,7 @@ export function configProblems(env: Env): string[] {
     "must be a real mailto: or https: contact",
   );
   // Optional: passkeys alone need no password.
-  if (env.OWNER_PASSWORD && env.OWNER_PASSWORD.length < 12) problems.push("OWNER_PASSWORD must be at least 12 characters");
+  if (env.OWNER_PASSWORD && env.OWNER_PASSWORD.length < 8) problems.push("OWNER_PASSWORD must be at least 8 characters");
   if (env.OWNER_PIN && !/^[0-9]{4}$/.test(env.OWNER_PIN)) problems.push("OWNER_PIN must be 4 digits");
   if (env.OWNER_PIN && !env.OWNER_PASSWORD) problems.push("OWNER_PIN needs OWNER_PASSWORD");
   return problems;
