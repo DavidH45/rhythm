@@ -1,0 +1,305 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---- Better Auth ----
+// The migration constrains User.id to 'owner': there is exactly one account.
+
+model User {
+  id            String         @id
+  name          String
+  email         String         @unique
+  emailVerified Boolean        @default(false)
+  image         String?
+  createdAt     DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
+  sessions      Session[]
+  accounts      Account[]
+  passkeys      Passkey[]
+  settings      OwnerSettings?
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime @db.Timestamptz(3)
+  token     String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  ipAddress String?
+  userAgent String?
+  userId    String
+  /// Private unlock for this session only; see lib/server/private.ts.
+  privateSince DateTime? @db.Timestamptz(3)
+  privateUntil DateTime? @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz(3)
+  refreshTokenExpiresAt DateTime? @db.Timestamptz(3)
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz(3)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  @@index([identifier])
+}
+
+model Passkey {
+  id           String    @id
+  name         String?
+  publicKey    String
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialID String    @unique
+  counter      Int
+  deviceType   String
+  backedUp     Boolean
+  transports   String?
+  createdAt    DateTime? @db.Timestamptz(3)
+  aaguid       String?
+
+  @@index([userId])
+}
+
+// ---- Owner ----
+
+model OwnerSettings {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  timeZone  String   @default("UTC")
+  discreetMode            Boolean @default(false)
+  excludePrivateFromStats Boolean @default(false)
+  /// Null turns the inactivity lock off.
+  inactivityLockMinutes   Int?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+/// At most one row: issuing a new code replaces the previous one.
+model EnrollmentCode {
+  id        Int      @id @default(1)
+  codeHash  String
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// ---- Tracking ----
+// version and changeSeq are maintained by database triggers. Never set them.
+
+enum TrackingType {
+  EVENT
+  COUNTER
+  DURATION
+  RATING
+}
+
+enum LogSource {
+  APP
+  SHORTCUT
+  NFC
+  IMPORT
+}
+
+model Category {
+  id         String     @id @default(uuid()) @db.Uuid
+  name       String
+  icon       String
+  color      String
+  isPrivate  Boolean    @default(false)
+  isArchived Boolean    @default(false)
+  sortOrder  Int        @default(0)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt  DateTime?  @db.Timestamptz(3)
+  version    Int        @default(1)
+  changeSeq  BigInt     @default(0)
+  activities Activity[]
+
+  @@index([changeSeq])
+}
+
+model Activity {
+  id           String        @id @default(uuid()) @db.Uuid
+  categoryId   String        @db.Uuid
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name         String
+  icon         String
+  color        String
+  trackingType TrackingType  @default(EVENT)
+  unit         String?
+  defaultValue Decimal?      @db.Decimal(12, 3)
+  isPrivate    Boolean       @default(false)
+  isFavorite   Boolean       @default(false)
+  isArchived   Boolean       @default(false)
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?     @db.Timestamptz(3)
+  version      Int           @default(1)
+  changeSeq    BigInt        @default(0)
+  logs         ActivityLog[]
+  goal         Goal?
+  reminders    Reminder[]
+  tokens       AutomationToken[]
+
+  @@index([categoryId, sortOrder])
+  @@index([changeSeq])
+}
+
+/// One row per occurrence. The client supplies the UUID so retries are idempotent.
+model ActivityLog {
+  id              String    @id @db.Uuid
+  activityId      String    @db.Uuid
+  activity        Activity  @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  occurredAt      DateTime  @db.Timestamptz(3)
+  value           Decimal?  @db.Decimal(12, 3)
+  durationSeconds Int?
+  notes           String?
+  metadata        Json?
+  source          LogSource @default(APP)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime? @db.Timestamptz(3)
+  version         Int       @default(1)
+  changeSeq       BigInt    @default(0)
+
+  @@index([activityId, occurredAt(sort: Desc)])
+  @@index([occurredAt(sort: Desc)])
+  @@index([changeSeq])
+}
+
+enum GoalPeriod {
+  DAILY
+  WEEKLY
+  MONTHLY
+  INTERVAL
+}
+
+/// Optional. `target` is entries (event, rating), amount (counter) or seconds (duration);
+/// INTERVAL means "at least once every intervalDays days" and stores target 1.
+model Goal {
+  activityId   String     @id @db.Uuid
+  activity     Activity   @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  period       GoalPeriod
+  target       Decimal    @db.Decimal(12, 3)
+  intervalDays Int?
+  enabled      Boolean    @default(true)
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// Server deduplication for log edits, deletes and restores.
+model AppliedMutation {
+  id        String   @id @db.Uuid
+  logId     String   @db.Uuid
+  version   Int
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+// ---- Reminders and automation ----
+
+enum ReminderKind {
+  SCHEDULED
+  RECURRING
+  ELAPSED
+  MISSING
+  WEEKLY_TARGET
+}
+
+/// Only the rule is stored: due times are derived from the logs on every worker run.
+model Reminder {
+  id           String             @id @db.Uuid
+  activityId   String             @db.Uuid
+  activity     Activity           @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  kind         ReminderKind
+  /// Wall-clock minutes after midnight in the owner's zone.
+  timeMinutes  Int
+  /// SCHEDULED only: "YYYY-MM-DD".
+  date         String?
+  /// 1 = Monday ... 7 = Sunday.
+  weekdays     Int[]
+  intervalDays Int?
+  target       Decimal?           @db.Decimal(12, 3)
+  enabled      Boolean            @default(true)
+  /// Occurrences before this (the last save or resume) are never sent.
+  activeSince  DateTime           @default(now()) @db.Timestamptz(3)
+  createdAt    DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime           @default(now()) @updatedAt @db.Timestamptz(3)
+  deliveries   ReminderDelivery[]
+
+  @@index([activityId])
+}
+
+model PushSubscription {
+  id         String             @id @default(uuid()) @db.Uuid
+  endpoint   String             @unique
+  p256dh     String
+  auth       String
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+  deliveries ReminderDelivery[]
+}
+
+enum DeliveryStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+/// One per reminder, occurrence and device: the unique key is the deduplication.
+model ReminderDelivery {
+  id             String           @id @default(uuid()) @db.Uuid
+  reminderId     String           @db.Uuid
+  reminder       Reminder         @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  subscriptionId String           @db.Uuid
+  subscription   PushSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  occurrenceKey  String
+  status         DeliveryStatus   @default(PENDING)
+  attempts       Int              @default(0)
+  /// Also the lease: a claimed row is not due again until this passes.
+  nextAttemptAt  DateTime         @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@unique([reminderId, subscriptionId, occurrenceKey])
+  @@index([subscriptionId])
+}
+
+/// Write-only bearer credential for one activity. Only the SHA-256 is stored;
+/// revoking deletes the row.
+model AutomationToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  activityId String    @db.Uuid
+  activity   Activity  @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+
+  @@index([activityId])
+}

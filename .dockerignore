@@ -1,0 +1,23 @@
+# Allow only what the image needs, so secrets, dumps and caches never enter the build.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!prisma.config.ts
+!tsconfig.json
+!prisma/**
+!public/**
+!scripts/**
+!src/**
+
+src/generated
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
+**/.env*
+**/*.pem
+**/*.key
+**/*.age
+**/*.dump
+**/*.log

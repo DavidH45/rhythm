@@ -1,0 +1,22 @@
+node_modules/
+.next/
+src/generated/
+coverage/
+# Local development database and throwaway secrets
+.dev/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.dump
+*.age
+*.log
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
+
+# Throwaway browser profiles from local walkthroughs
+chrome-*/

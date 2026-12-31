@@ -1,0 +1,27 @@
+# For the Arcane manager on a fresh Linux host. Copy to ~/arcane/compose.yaml.
+services:
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:latest
+    restart: unless-stopped
+    cgroup: host
+    ports:
+      - "127.0.0.1:3552:3552"
+    environment:
+      ARCANE_APP_URL: http://localhost:3552
+      ARCANE_ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY:?Set the Arcane key in .env}
+      ARCANE_PROJECTS_DIRECTORY: /opt/docker
+      PUID: ${PUID:?Set the host user ID in .env}
+      PGID: ${PGID:?Set the host group ID in .env}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - arcane-data:/app/data
+      - /opt/docker:/opt/docker
+    healthcheck:
+      test: ["CMD", "./arcane", "health", "--timeout", "2s"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  arcane-data: {}
