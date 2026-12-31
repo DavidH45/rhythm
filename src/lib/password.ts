@@ -18,8 +18,9 @@ function attempt(matches: () => boolean): "ok" | "wrong" | "limited" {
   return matches() ? "ok" : "wrong";
 }
 
-/** Confirms an owner who is already signed in. */
-export const checkPassword = (value: string) => attempt(() => same(value, process.env.OWNER_PASSWORD!));
+/** Confirms an owner who is already signed in: the PIN where one is set, else the password. */
+export const checkConfirm = (value: string) =>
+  attempt(() => same(value, pinEnabled() ? process.env.OWNER_PIN! : process.env.OWNER_PASSWORD!));
 
 /** Both must match, and a failure never says which one did not. */
 export const checkSignIn = (password: string, pin: string) =>

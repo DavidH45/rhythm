@@ -10,7 +10,7 @@ import {
 import { getDb } from "@/lib/db";
 import { OWNER_ID } from "@/lib/enrollment";
 import { getAuthEnv } from "@/lib/env";
-import { checkPassword, passwordEnabled } from "@/lib/password";
+import { checkConfirm, passwordEnabled, pinEnabled } from "@/lib/password";
 import { AccessError, getAccess, requirePrivateAccess, type OwnerSession } from "@/lib/server/access";
 import type { PrivacyDto, PrivacyUpdate } from "@/lib/tracking/schemas";
 
@@ -43,7 +43,7 @@ export async function privacyStatus(session: OwnerSession): Promise<PrivacyDto> 
 }
 
 export async function unlockOptions(session: OwnerSession) {
-  if (passwordEnabled()) return { password: true };
+  if (passwordEnabled()) return { password: true, pin: pinEnabled() };
   const db = getDb();
   const passkeys = await db.passkey.findMany({ where: { userId: OWNER_ID } });
   const options = await generateAuthenticationOptions({
@@ -98,14 +98,14 @@ export async function verifyPasskey(session: OwnerSession, response: Authenticat
   await db.passkey.update({ where: { id: passkey.id }, data: { counter: result.authenticationInfo.newCounter } });
 }
 
-/** Proof of presence: a passkey response, or the owner password where one is configured. */
+/** Proof of presence: a passkey response, or, where a password is configured, the PIN (or the password without one). */
 export type Proof = { response: AuthenticationResponseJSON } | { password: string };
 
 export async function verifyOwner(session: OwnerSession, proof: Proof): Promise<void> {
   if ("response" in proof) return verifyPasskey(session, proof.response);
-  const result = checkPassword(proof.password);
+  const result = checkConfirm(proof.password);
   if (result === "limited") throw new AccessError(429, "Too many tries. Wait a minute.");
-  if (result !== "ok") throw new AccessError(403, "Wrong password");
+  if (result !== "ok") throw new AccessError(403, pinEnabled() ? "Wrong PIN" : "Wrong password");
 }
 
 export async function unlock(session: OwnerSession, proof: Proof): Promise<PrivacyDto> {

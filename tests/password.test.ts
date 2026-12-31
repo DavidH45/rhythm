@@ -58,7 +58,20 @@ describe("owner password", () => {
     expect((await signIn(PASSWORD)).status).toBe(401);
     expect((await signIn(PASSWORD, ORIGIN, "1111")).status).toBe(401);
     expect((await signIn("wrong", ORIGIN, "0000")).status).toBe(401);
-    expect((await signIn(PASSWORD, ORIGIN, "0000")).status).toBe(200);
+    const signedIn = await signIn(PASSWORD, ORIGIN, "0000");
+    expect(signedIn.status).toBe(200);
+    // Once signed in, the PIN alone confirms it is still the owner.
+    const cookie = signedIn.headers.getSetCookie().map((c) => c.split(";")[0]).join("; ");
+    const unlock = (password: string) =>
+      privatePost(
+        new Request(`${ORIGIN}/api/private`, {
+          method: "POST",
+          headers: { origin: ORIGIN, cookie, "content-type": "application/json" },
+          body: JSON.stringify({ action: "password", password }),
+        }),
+      );
+    expect((await unlock(PASSWORD)).status).toBe(403);
+    expect((await (await unlock("0000")).json()).unlocked).toBe(true);
     delete process.env.OWNER_PIN;
   });
 
